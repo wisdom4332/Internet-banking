@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+  <link rel="stylesheet" href="./bootstrap-5.3.8-dist/css/bootstrap.min.css">
+</head>
+<!-- NAVBAR -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+  <div class="container">
+    <span class="navbar-brand fw-bold">DemoBank</span>
+    <a href="index.html" class="btn btn-outline-light btn-sm">Logout</a>
+  </div>
+</nav>
+
+
+
+
+
+
+
+
+<div class="container py-4">
+
+  <!-- BALANCE -->
+  <div class="card bg-primary text-white mb-4 shadow">
+    <div class="card-body">
+      <p class="mb-1">Available Balance</p>
+      <h2 id="balance">₦0</h2>
+      <button class="btn btn-outline-danger btn-sm mb-2 text-white" onclick="clearTransactions()">
+        Clear Transaction History
+      </button>
+    </div>
+  </div>
+
+  <!-- DEPOSIT / TRANSFER -->
+  <div class="card mb-4 shadow">
+    <div class="card-body">
+      <h5>Transaction</h5>
+      <input type="number" id="amount" class="form-control mb-2" placeholder="Amount">
+      <div class="d-grid gap-2 d-md-flex">
+        <button type="button" class="btn btn-success me-md-2" onclick="deposit()">Deposit</button>
+        <button type="button" class="btn btn-primary" onclick="transfer()">Transfer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECENT TRANSACTIONS
+  <div class="card shadow">
+    <div class="card-body">
+      <h5>Recent Transactions</h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle">
+          <thead class="table-dark">
+            <tr>
+              <th>Type</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Time
+                /Date
+              </th>
+            </tr>
+          </thead>
+          <tbody id="transactionTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div> -->
+  <div id="transactionList" class="mt-3">
+    <!-- <div class="text"><h5>Recent Transactions</h5></div> -->
+  <!-- Transactions will render here -->
+</div>
+
+</div>
+
+<script>
+  let balance = localStorage.getItem("balance") ? Number(localStorage.getItem("balance")) : 50000;
+  let transactions = localStorage.getItem("transactions") ? JSON.parse(localStorage.getItem("transactions")) : [];
+
+  const balanceEl = document.getElementById("balance");
+  const tableBody = document.getElementById("transactionTable");
+
+  function updateBalance() {
+    balanceEl.innerText = "₦" + balance.toLocaleString();
+    localStorage.setItem("balance", balance);
+  }
+
+  function addTransaction(type, amount, status) {
+    const now = new Date();
+    const transaction = {
+      type,
+      amount,
+      status,
+      date: now.toLocaleDateString(),
+      time: now.toLocaleTimeString()
+    };
+
+    transactions.unshift(transaction);
+    localStorage.setItem("transactions", JSON.stringify(transactions));
+    renderTransactions();
+  }
+
+  function clearTransactions() {
+  const confirmClear = confirm("Are you sure you want to delete all transactions?");
+
+  if (!confirmClear) return;
+
+  transactions = [];
+  localStorage.removeItem("transactions");
+  renderTransactions();
+}
+
+  // function renderTransactions() {
+  //   tableBody.innerHTML = "";
+  //   transactions.forEach(tx => {
+  //     let statusClass = "";
+  //     if (tx.status === "Successful") statusClass = "text-success fw-bold";
+  //     if (tx.status === "Failed") statusClass = "text-danger fw-bold";
+  //     if (tx.status === "Pending") statusClass = "text-warning fw-bold";
+
+  //     tableBody.innerHTML += `
+  //     <tr>
+  //       <td>${tx.type}</td>
+  //       <td>₦${tx.amount.toLocaleString()}</td>
+  //       <td class="${statusClass}">${tx.status}</td>
+  //       <td>${tx.date}</td>
+  //       <td>${tx.time}</td>
+  //     </tr>
+  //   `;
+  //   });
+  // }
+  function renderTransactions() {
+  transactionList.innerHTML = "";
+
+  transactions.forEach(tx => {
+    let statusColor = "";
+    let statusBg = "";
+
+    if (tx.status === "Successful") {
+      statusColor = "text-success";
+      statusBg = "bg-success-subtle";
+    } else if (tx.status === "Failed") {
+      statusColor = "text-danger";
+      statusBg = "bg-danger-subtle";
+    } else {
+      statusColor = "text-warning";
+      statusBg = "bg-warning-subtle";
+    }
+
+    transactionList.innerHTML += `
+      <div class="card mb-2 shadow-sm ${statusBg}">
+        <div class="card-body p-3">
+
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="fw-bold">${tx.type}</div>
+              <div class="fs-5 fw-semibold">₦${tx.amount.toLocaleString()}</div>
+              <div class="${statusColor} fw-semibold">${tx.status}</div>
+            </div>
+
+            <div class="text-end text-muted small">
+              <div>${tx.date}</div>
+              <div>${tx.time}</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    `;
+  });
+}
+
+  function deposit() {
+    const amount = Number(document.getElementById("amount").value);
+    if (!amount || amount <= 0) {
+      addTransaction("Deposit", amount, "Failed");
+      alert("Invalid amount");
+      return;
+    }
+    balance += amount;
+    updateBalance();
+    addTransaction("Deposit", amount, "Successful");
+    document.getElementById("amount").value = "";
+  }
+
+  function transfer() {
+    const amount = Number(document.getElementById("amount").value);
+    if (!amount || amount <= 0) {
+      addTransaction("Transfer", amount, "Failed");
+      alert("Invalid amount");
+      return;
+    }
+    if (amount > balance) {
+      addTransaction("Transfer", amount, "Failed");
+      alert("Insufficient balance");
+      return;
+    }
+
+    // Pending first
+    addTransaction("Transfer", amount, "Pending");
+    document.getElementById("amount").value = "";
+
+    setTimeout(() => {
+      // Make last pending transfer successful
+      for (let i = 0; i < transactions.length; i++) {
+        if (transactions[i].type === "Transfer" && transactions[i].status === "Pending") {
+          transactions[i].status = "Successful";
+          balance -= amount;
+          updateBalance();
+          break;
+        }
+      }
+      localStorage.setItem("transactions", JSON.stringify(transactions));
+      renderTransactions();
+    }, 2000); // simulate processing delay
+  }
+
+  // initialize
+  updateBalance();
+  renderTransactions();
+</script>
+
+
+
+
+
+
+
+</body>
+
+</html>
